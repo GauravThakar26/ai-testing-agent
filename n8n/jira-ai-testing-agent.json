@@ -1,0 +1,370 @@
+{
+  "name": "Jira to AI Testing Agent & Email Report",
+  "nodes": [
+    {
+      "parameters": {
+        "events": [
+          "jira:issue_updated"
+        ],
+        "additionalFields": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111101",
+      "name": "Jira Trigger",
+      "type": "n8n-nodes-base.jiraTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "filter-ready-for-qa",
+              "leftValue": "={{ $json.issue.fields.status.name }}",
+              "rightValue": "Ready for QA",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111102",
+      "name": "Status is Ready for QA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Convert the following Jira requirement into a concise, deterministic Markdown QA test specification for an autonomous Playwright & API testing agent.\n\nRules:\n- Output ONLY valid Markdown (no conversational filler, no code fences wrapping the whole response).\n- Include clear numbered test steps, target URLs, user actions, and expected assertions.\n- Never hardcode credentials; use {{env:APP_USERNAME}} and {{env:APP_PASSWORD}} placeholders if authentication is needed.\n\nJira Key: {{ $json.issue.key }}\nSummary: {{ $json.issue.fields.summary }}\nDescription:\n{{ $json.issue.fields.description }}"
+      },
+      "id": "11111111-1111-4111-8111-111111111103",
+      "name": "Generate Markdown Spec",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "11111111-1111-4111-8111-111111111104",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const issueKey = $('Jira Trigger').item.json.issue.key;\nconst markdownContent = $json.text || '';\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(markdownContent, 'utf8'),\n  `${issueKey}.md`,\n  'text/markdown'\n);\nreturn [\n  {\n    json: {\n      issueKey,\n      filePath: `/specs/${issueKey}.md`\n    },\n    binary: {\n      data: binaryData\n    }\n  }\n];"
+      },
+      "id": "11111111-1111-4111-8111-111111111105",
+      "name": "Prepare Spec Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.filePath }}",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111106",
+      "name": "Save Spec to Disk",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ai-testing-agent:3000/api/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"specIds\": [ $('Prepare Spec Binary').item.json.issueKey ] } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "11111111-1111-4111-8111-111111111107",
+      "name": "Start Test Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "11111111-1111-4111-8111-111111111108",
+      "name": "Wait Before Polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1580,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://ai-testing-agent:3000' + $json.statusUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "11111111-1111-4111-8111-111111111109",
+      "name": "Get Test Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "still-running-check",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111110",
+      "name": "Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "issueComment",
+        "operation": "create",
+        "issueKey": "={{ $('Jira Trigger').item.json.issue.key }}",
+        "comment": "=AI QA Agent finished testing *{{ $('Jira Trigger').item.json.issue.key }}*.\n*Status:* {{ $json.status }}\n*Run ID:* {{ $json.id || 'N/A' }}\nCheck `reports/junit.xml` or the Allure HTML report for trace details.",
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Post Result to Jira",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "qa-bot@yourdomain.com",
+        "toEmail": "={{ $('Jira Trigger').item.json.issue.fields.reporter?.emailAddress || 'qa-team@yourdomain.com' }}",
+        "subject": "=[QA {{ $json.status.toUpperCase() }}] {{ $('Jira Trigger').item.json.issue.key }} - {{ $('Jira Trigger').item.json.issue.fields.summary }}",
+        "emailFormat": "text",
+        "text": "=AI Testing Agent completed the test run for Jira ticket {{ $('Jira Trigger').item.json.issue.key }}.\n\nSummary: {{ $('Jira Trigger').item.json.issue.fields.summary }}\nFinal Status: {{ $json.status }}\n\nGenerated Spec:\n{{ $('Generate Markdown Spec').item.json.text }}\n\nFull JUnit XML and Allure HTML reports are available in the project reports folder.",
+        "options": {}
+      },
+      "id": "11111111-1111-4111-8111-111111111112",
+      "name": "Email Team Results",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2480,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "Jira Trigger": {
+      "main": [
+        [
+          {
+            "node": "Status is Ready for QA?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status is Ready for QA?": {
+      "main": [
+        [
+          {
+            "node": "Generate Markdown Spec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Markdown Spec": {
+      "main": [
+        [
+          {
+            "node": "Prepare Spec Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Markdown Spec",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Spec Binary": {
+      "main": [
+        [
+          {
+            "node": "Save Spec to Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Spec to Disk": {
+      "main": [
+        [
+          {
+            "node": "Start Test Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Test Run": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Polling": {
+      "main": [
+        [
+          {
+            "node": "Get Test Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Test Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Result to Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Result to Jira": {
+      "main": [
+        [
+          {
+            "node": "Email Team Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

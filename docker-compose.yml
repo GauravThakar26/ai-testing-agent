@@ -1,0 +1,26 @@
+services:
+  ai-testing-agent:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      API_BEARER_TOKEN: ${API_BEARER_TOKEN:?Set API_BEARER_TOKEN in .env}
+      AGENT_API_PORT: ${AGENT_API_PORT:-3000}
+    ports:
+      - "127.0.0.1:${AGENT_API_PORT:-3000}:3000"
+    shm_size: 1gb
+    volumes:
+      - ./specs:/app/specs:ro
+      - ./tests/cached:/app/tests/cached
+      - ./.auth:/app/.auth
+      - ./reports:/app/reports
+      - ./allure-results:/app/allure-results
+      - ./allure-report:/app/allure-report
+      - ./traces:/app/traces
+    networks:
+      - n8n-network
+
+networks:
+  n8n-network:
+    name: ai-testing-agent-n8n

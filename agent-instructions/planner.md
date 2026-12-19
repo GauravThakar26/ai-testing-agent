@@ -1,0 +1,1 @@
+Turn the specification into an executable plan. Output only JSON with shape {"objective":"...","steps":["..."],"assertions":[{"name":"...","method":"browser|http"}]}. Preserve exact environment placeholders. Do not claim anything was verified.

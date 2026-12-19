@@ -1,0 +1,338 @@
+{
+  "name": "AI Testing Agent Report on email",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://aitestingagent-ai-testing-agent-1:3000/api/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "947a339a-1cbd-4362-b479-1bece0d51fc8",
+      "name": "Start Test Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -128,
+        -80
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {},
+      "id": "a7381837-2a27-4769-bf58-16c0c6daf6ae",
+      "name": "Wait Before Polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        -80
+      ],
+      "webhookId": "16954ab4-0091-4b5b-a816-558e5ecc2577"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://aitestingagent-ai-testing-agent-1:3000' + $('Start Test Run').item.json.statusUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "e195212c-5d9d-4a20-b1fa-83bd3017a253",
+      "name": "Get Test Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        -80
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3cbf99a9-06d0-4087-af82-c10e4040a384",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "01be9bac-4728-47c4-8c62-c835c108d9d7",
+      "name": "Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4cfe39c1-aa8e-4ab9-b3f2-4c7f2128c8a9",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d7ab72e8-45a8-4410-8f5e-1ac0d26159a5",
+      "name": "Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        48
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a8cd2cd8-7e81-499d-9561-c0fa364385d2",
+      "name": "Tests Passed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -16
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4e64b108-88d6-41e4-9821-169734056dc9",
+      "name": "Tests Failed - Check JUnit Report",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        960,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://aitestingagent-ai-testing-agent-1:3000/api/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "12472147-9cea-4dae-9150-dce81bfbd194",
+      "name": "Fetch Allure Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        48
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-sender@example.com",
+        "toEmail": "recipient@example.com",
+        "subject": "={{ $('Get Test Run Status').item.json.status === 'succeeded' ? 'Test Build PASSED' : 'Test Build FAILED' }}",
+        "html": "={{ (() => { const d = $('Get Test Run Status').item.json; const passed = d.status === 'succeeded'; const title = passed ? 'Test Build PASSED' : 'Test Build FAILED'; const color = passed ? '#16a34a' : '#dc2626'; const reason = d.error || d.message || d.failureReason || d.summary || d.stderr || d.output || ''; return `<div style=\"font-family:Arial,sans-serif;max-width:650px;color:#111827;\"><div style=\"background:${color};color:#fff;padding:12px 16px;border-radius:6px;\"><h2 style=\"margin:0;font-size:18px;\">${title}</h2></div><div style=\"padding:12px 4px;\"><p style=\"margin:6px 0;\"><b>Run ID:</b> ${d.id || d.runId || 'N/A'}</p><p style=\"margin:6px 0;\"><b>Status:</b> ${d.status}</p>${reason ? `<div style=\"background:#fef2f2;border-left:4px solid ${color};padding:10px;margin:10px 0;white-space:pre-wrap;\"><b>Details:</b>\\n${typeof reason === 'object' ? JSON.stringify(reason, null, 2) : reason}</div>` : ''}<p style=\"color:#4b5563;\">Full Allure report is attached (<code>allure-report.html</code>).</p></div></div>`; })() }}",
+        "options": {
+          "attachments": "data",
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "7c6301b4-2240-46b3-ae21-e3ef204d34f2",
+      "name": "Send Test Result Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1424,
+        48
+      ],
+      "webhookId": "acfd387f-f79e-4ff4-939e-f9dba521a6b8",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "run-tests",
+        "options": {}
+      },
+      "id": "918d9eb1-2e51-4719-8074-468756704b31",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -384,
+        -208
+      ],
+      "webhookId": "21817d1f-8fed-4291-b7bf-f5d555e33a3f",
+      "retryOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Test Run": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Polling": {
+      "main": [
+        [
+          {
+            "node": "Get Test Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Test Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Passed?": {
+      "main": [
+        [
+          {
+            "node": "Tests Passed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tests Failed - Check JUnit Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tests Passed": {
+      "main": [
+        [
+          {
+            "node": "Fetch Allure Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tests Failed - Check JUnit Report": {
+      "main": [
+        [
+          {
+            "node": "Fetch Allure Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Allure Report": {
+      "main": [
+        [
+          {
+            "node": "Send Test Result Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Start Test Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "88d61fe2-b4b8-4046-a2f7-571e9f0d457f",
+  "meta": {
+    "instanceId": "54d6bd236ae382e7dd9fc3601aa54cc90d5af3839f84ffce3e59542f7e7128ce"
+  },
+  "nodeGroups": [],
+  "id": "Pr72qpqAA4R6MMRo",
+  "tags": []
+}

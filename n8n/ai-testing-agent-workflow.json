@@ -1,0 +1,170 @@
+{
+  "name": "AI Testing Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8a5a3acd-8516-44db-8fdb-a2267d18bc30",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://aitestingagent-ai-testing-agent-1:3000/api/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c0506cf6-fc87-40a0-a277-d9fae0199c4a",
+      "name": "Start Test Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "88f1c4d1-b3c4-48b3-a215-e362e83df089",
+      "name": "Wait Before Polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://aitestingagent-ai-testing-agent-1:3000' + $('Start Test Run').item.json.statusUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d093930c-87ee-4ed1-b83b-c8089a9c1749",
+      "name": "Get Test Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3cbf99a9-06d0-4087-af82-c10e4040a384",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6bac965b-69d3-49db-a290-161f22352190",
+      "name": "Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4cfe39c1-aa8e-4ab9-b3f2-4c7f2128c8a9",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2e9ba8e9-076d-4131-aa65-f32316f3cdbf",
+      "name": "Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1340, 420]
+    },
+    {
+      "parameters": {},
+      "id": "327c7fa9-fc4c-42d2-b4b2-d296fd7c76d5",
+      "name": "Tests Passed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1560, 360]
+    },
+    {
+      "parameters": {},
+      "id": "53cf823e-9ce8-48a5-b141-e9993ec238e3",
+      "name": "Tests Failed - Check JUnit Report",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1560, 480]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Start Test Run", "type": "main", "index": 0 }]]
+    },
+    "Start Test Run": {
+      "main": [[{ "node": "Wait Before Polling", "type": "main", "index": 0 }]]
+    },
+    "Wait Before Polling": {
+      "main": [[{ "node": "Get Test Run Status", "type": "main", "index": 0 }]]
+    },
+    "Get Test Run Status": {
+      "main": [[{ "node": "Still Running?", "type": "main", "index": 0 }]]
+    },
+    "Still Running?": {
+      "main": [
+        [{ "node": "Wait Before Polling", "type": "main", "index": 0 }],
+        [{ "node": "Passed?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Passed?": {
+      "main": [
+        [{ "node": "Tests Passed", "type": "main", "index": 0 }],
+        [{ "node": "Tests Failed - Check JUnit Report", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0bc7f4e3-1ad1-467b-a6df-71dbeb5ff8b0",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

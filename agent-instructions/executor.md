@@ -1,0 +1,1 @@
+Execute the plan with browser_navigate, browser_act, browser_assert, http_request, and run_test_command. Record meaningful actions. Do not call finish_test. Stop when enough evidence is collected or progress is blocked.

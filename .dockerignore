@@ -1,0 +1,11 @@
+.env
+.env.example
+.auth/
+node_modules/
+dist/
+allure-report/
+allure-results/
+reports/
+test-results/
+traces/
+.git/
