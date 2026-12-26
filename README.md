@@ -1,220 +1,289 @@
 # AI Testing Agent
 
-An autonomous QA agent for web UI, REST/GraphQL API, and codebase test specifications. It uses
-TypeScript, Playwright, the Vercel AI SDK, and a bounded Plan-Act-Observe loop.
+An autonomous AI-powered QA agent for web UI, REST/GraphQL API, and codebase test specifications.
+
+Built using **TypeScript, Playwright, Vercel AI SDK, and a bounded Plan-Act-Observe loop**, it helps automate test planning, execution, verification, and reporting.
+
+## Architecture
+
+The workflow is simple:
+
+``` mermaid
+flowchart TD
+    A["QA Engineer"] --> B["Testing Requirements"]
+    B --> C["AI Testing Agent"]
+    C --> D["AI Planner"]
+    D --> E["Playwright Test Execution"]
+    E --> F["Web Application / API"]
+    F --> G["AI Verifier"]
+    G --> H["Test Results"]
+    H --> I["JUnit Report"]
+    H --> J["Allure HTML Report"]
+
+    K["n8n Workflow"] --> C
+    L["Gemini / OpenAI / Anthropic"] <--> D
+```
+### How It Works
+
+1. **Testing Requirements:** QA provides requirements through Markdown specifications or an API request.
+2. **AI Planner:** An AI model understands the requirements and prepares test specifications.
+3. **Test Execution:** Playwright executes browser and API tests.
+4. **AI Verifier:** The system verifies the execution results.
+5. **Reports:** Test results are generated in JUnit XML and Allure HTML formats.
+6. **n8n Integration:** n8n can trigger and manage the testing workflow.
 
 ## Features
 
-- Browser and API test execution with Playwright
-- Planner, executor, and verifier agents
-- Cached deterministic Playwright specs with self-healing
-- JUnit XML and business-readable Allure reports
-- Failure traces for browser tests
-- Authenticated HTTP API for n8n integration
-- Docker Compose deployment
+- Browser and API test execution using Playwright.
+- Separate Planner, Executor, and Verifier agents.
+- Bounded Plan-Act-Observe execution loop.
+- Cached deterministic Playwright specifications.
+- Self-healing support for test specifications.
+- JUnit XML and business-readable Allure reports.
+- Failure traces for browser tests.
+- Authenticated HTTP API for n8n integration.
+- Docker Compose deployment.
+- GitHub Actions CI integration.
+
+## Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| TypeScript | Core development |
+| Playwright | Browser and API automation |
+| Vercel AI SDK | AI model integration |
+| Gemini / OpenAI / Anthropic | AI providers |
+| n8n | Workflow automation |
+| Docker Compose | Deployment |
+| Allure | Test reporting |
+| JUnit XML | Test result reporting |
+| GitHub Actions | CI automation |
 
 ## Requirements
 
 - Node.js 22.9 or newer
 - npm
-- An API key for Google, OpenAI, Anthropic, or an OpenAI-compatible provider
-- Docker Desktop only for the Docker/n8n workflow
+- API key from a supported AI provider
+- Docker Desktop (only for Docker deployment or the Docker-based n8n workflow)
 
-## Local quick start
+## Installation & Setup
 
-From the project root:
+Clone the repository:
 
-```powershell
-npm ci
-npx playwright install chromium
-Copy-Item .env.example .env
+```bash
+git clone https://github.com/GauravThakar26/ai-testing-agent.git
+cd ai-testing-agent
 ```
 
-Edit `.env` and replace the placeholder values:
+Install dependencies:
+
+```bash
+npm ci
+```
+
+Install Playwright Chromium:
+
+```bash
+npx playwright install chromium
+```
+
+Create your environment file:
+
+```bash
+cp .env.example .env
+```
+
+Configure the required environment variables:
 
 ```env
 AI_PROVIDER=google
 AI_MODEL=gemini-3.5-flash-lite
-AI_API_KEY=your-provider-api-key
-API_BEARER_TOKEN=replace-with-a-random-64-character-token
+AI_API_KEY=your_api_key
+API_BEARER_TOKEN=your_random_64_character_token
 AGENT_API_PORT=3000
 ```
 
-Run all Markdown specifications:
+Keep your API keys and tokens private. Never commit your `.env` file.
 
-```powershell
+## Running Tests
+
+Run the local test execution:
+
+```bash
 npm run test:local
 ```
 
-Run only one specification:
+The agent reads Markdown test specifications from the `specs/` directory.
 
-```powershell
-$env:AI_TEST_SPEC_IDS="example-web-and-api"
-npm run test:local
+It uses cached specifications from `tests/cached/` when available and valid. Otherwise, it uses the AI pipeline to prepare the required specifications.
+
+To run selected test specifications:
+
+```bash
+AI_TEST_SPEC_IDS=your_test_id npm run test:local
 ```
 
-The runner reads `.md` specifications from `specs/`. It uses cached Playwright specs from
-`tests/cached/` when available, or invokes the AI-assisted pipeline when a cache is missing or
-stale.
+## AI Provider Configuration
 
-## AI provider configuration
+The project supports:
 
-Supported built-in providers are `google`, `openai`, and `anthropic`.
+- Google Gemini
+- OpenAI
+- Anthropic
+- OpenAI-compatible API endpoints
 
-```env
-AI_PROVIDER=google
-AI_MODEL=gemini-3.5-flash-lite
-AI_API_KEY=your-provider-key
-```
+Configure your preferred provider and model through the environment variables.
 
-Provider-specific variables are also accepted when `AI_API_KEY` is empty:
+For OpenAI-compatible endpoints, configure `AI_BASE_URL`.
 
-- `GOOGLE_GENERATIVE_AI_API_KEY`
-- `OPENAI_API_KEY`
-- `ANTHROPIC_API_KEY`
+Use the corresponding provider-specific environment variables described in `.env.example`.
 
-For an OpenAI-compatible endpoint:
+## Test Reports
 
-```env
-AI_PROVIDER=openai-compatible
-AI_MODEL=your-model-name
-AI_BASE_URL=https://provider.example/v1
-AI_API_KEY=your-provider-key
-```
+The agent generates the following reports:
 
-`AI_API_KEY` takes precedence over provider-specific variables. Restart the process after changing
-`.env`.
+| Report | Location |
+|---|---|
+| JUnit XML | `reports/junit.xml` |
+| Allure HTML | `allure-report/index.html` |
+| Browser failure traces | `traces/` |
 
-## Reports and traces
+Generate the Allure report:
 
-After a local run:
-
-- JUnit report: `reports/junit.xml`
-- Allure report: `allure-report/index.html`
-- Failure traces: `traces/fail-<test-id>-<timestamp>.zip`
-
-Open the Allure report:
-
-```powershell
-npm run open:allure
-```
-
-Regenerate it from the latest results:
-
-```powershell
+```bash
 npm run report:allure
 ```
 
-Inspect a failure trace:
+Open the report:
 
-```powershell
-npx playwright show-trace traces/fail-<test-id>-<timestamp>.zip
+```bash
+npm run open:allure
 ```
 
-## Authenticated test specifications
+To inspect a Playwright failure trace:
 
-Keep credentials in `.env`, never in a specification or prompt. Reference them with exact
-placeholders:
-
-```md
-Sign in with `{{env:CRM_USERNAME}}` and `{{env:CRM_PASSWORD}}`.
+```bash
+npx playwright show-trace path/to/trace.zip
 ```
 
-Add the values to `.env`:
+## Authentication Support
 
-```env
-CRM_USERNAME=your-username
-CRM_PASSWORD=your-password
+Authenticated test specifications support environment variable placeholders.
+
+Example:
+
+```text
+{{env:CRM_USERNAME}}
 ```
 
-The `.env` file is plain text and is ignored by Git. Restrict access to it and use a CI secret
-store for automated runs.
+Store credentials in `.env` rather than hardcoding them in test specifications.
 
-## Docker API
+For CI environments, use the repository's secret store.
 
-Build and start the authenticated API:
+## Docker Deployment
 
-```powershell
+Start the agent using Docker Compose:
+
+```bash
 docker compose up --build -d
-docker compose ps
 ```
 
-The API is available on the host at:
+The API will be available at:
 
 ```text
 http://127.0.0.1:3000
 ```
 
-The API requires `Authorization: Bearer <API_BEARER_TOKEN>` for every request.
+Every API request requires bearer-token authentication.
 
-Start a run:
+Docker Compose mounts the following directories:
 
-```powershell
-$headers = @{ Authorization = "Bearer $env:API_BEARER_TOKEN" }
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3000/api/runs" -Headers $headers -ContentType "application/json" -Body "{}"
-```
+- Reports
+- Cached test specifications
+- Authentication state
+- Browser failure traces
 
-The Docker setup mounts reports, cached tests, authentication state, and traces into the project
-directory.
+Stop the containers:
 
-Stop the API:
-
-```powershell
+```bash
 docker compose down
 ```
 
-## n8n integration
+## n8n Integration
 
-The repository includes:
+The project includes ready-to-import n8n workflow templates.
 
-- `n8n/ai-testing-agent-workflow.json` - manual trigger, API polling, and report generation
-- `n8n/AI Testing Agent Report on email.json` - webhook trigger plus email attachment
-- `n8n/jira-ai-testing-agent.json` - Jira-triggered test generation and execution
+### Available Workflows
 
-The n8n workflow templates contain no credentials. Configure Header Auth and SMTP credentials in
-your n8n instance after importing.
+| Workflow | Description |
+|---|---|
+| `n8n/ai-testing-agent-workflow.json` | Manual trigger, API polling, and report generation |
+| `n8n/AI Testing Agent Report on email.json` | Webhook trigger and email report attachment |
+| `n8n/jira-ai-testing-agent.json` | Jira-triggered test generation and execution |
 
-The Docker Compose network is named `ai-testing-agent-n8n`. If n8n runs in a different container,
-connect it to that network:
+### Setup
 
-```powershell
+1. Import the required workflow JSON into n8n.
+2. Configure Header Auth credentials.
+3. Configure SMTP credentials if using email reporting.
+4. Start the AI Testing Agent API.
+5. Activate the workflow.
+
+For Docker-based n8n integration, connect the n8n container to the agent network:
+
+```bash
 docker network connect ai-testing-agent-n8n <n8n-container-name>
 ```
 
-The workflow's API URL uses the agent container name:
+Use this API URL inside the Docker network:
 
 ```text
 http://aitestingagent-ai-testing-agent-1:3000
 ```
 
-Use `http://127.0.0.1:3000` only when n8n is running directly on the host.
+The following command triggers the n8n webhook:
 
-The `npm run test:agent` script sends a POST request to:
-
-```text
-http://localhost:5678/webhook/run-tests
+```bash
+npm run test:agent
 ```
 
-It requires n8n to be running and the webhook workflow to be active. It does not run the tests
-without n8n.
+This requires n8n to be running and the webhook to be active.
 
-## CI
+## CI/CD Integration
 
-The GitHub Actions workflow runs `npm run test:local`. Configure the repository secret
-`GEMINI_API_KEY` for the Google provider.
+The repository includes a GitHub Actions workflow that runs:
+
+```bash
+npm run test:local
+```
+
+Configure the following repository secret:
+
+```text
+GEMINI_API_KEY
+```
+
+Keep all API credentials in GitHub Actions secrets rather than committing them to the repository.
 
 ## Security
 
-Never commit:
+Follow these security practices:
 
-- `.env` or provider/API keys
-- Website credentials or browser authentication state
-- SMTP credentials
-- Generated reports, traces, or test artifacts
+- Never commit `.env` files.
+- Never expose API keys or bearer tokens.
+- Do not commit application credentials.
+- Keep browser authentication state private.
+- Protect SMTP credentials.
+- Avoid committing reports, traces, and generated artifacts containing sensitive data.
+- Use environment variables and CI secret storage.
 
-The repository's `.gitignore` excludes these paths. Review staged files before committing:
+Before committing changes, verify staged files:
 
-```powershell
+```bash
 git status --short
 git diff --cached --name-only
 ```
+
+## Project Goal
+
+The goal of this project is to make software testing more autonomous, structured, and repeatable by combining AI-based test planning with Playwright execution and automated reporting.
